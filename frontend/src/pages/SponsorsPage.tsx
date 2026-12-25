@@ -1,182 +1,292 @@
 import React, { useState } from 'react';
 import {
-  Bookmark,
-  BookmarkCheck,
+  ArrowRight,
   CheckCircle2,
   Handshake,
-  Search,
   ShieldCheck,
+  UserCheck,
+  X,
 } from 'lucide-react';
-import { SPONSOR_OPPORTUNITIES, type SponsorOpportunity } from '../data/sportsTechMockData';
-import { useAppUI } from '../context/AppUIContext';
-import { DemoBadge, Modal, PageHeader } from '../components/UI';
-
-const TYPES = ['All', 'Equipment Sponsorship', 'Training Assistance', 'Competition Travel', 'Scholarship Demo'];
+import {
+  COACH_MENTOR_DIRECTORY,
+  ECOSYSTEM_SPONSORS,
+  GUARANTOR_CHECKLIST_ITEMS,
+  GUARANTOR_ORGS,
+  type EcosystemSponsor,
+} from '../data/ecosystemData';
+import { useEcosystem } from '../context/EcosystemContext';
 
 export const SponsorsPage: React.FC = () => {
-  const { savedSponsorIds, toggleSavedSponsor, addNotification } = useAppUI();
-  const [typeFilter, setTypeFilter] = useState('All');
-  const [q, setQ] = useState('');
-  const [activeOpp, setActiveOpp] = useState<SponsorOpportunity | null>(null);
-  const [appliedIds, setAppliedIds] = useState<string[]>([]);
-  const [isUnder18, setIsUnder18] = useState(true);
-  const [guardianEmail, setGuardianEmail] = useState('');
-  const [guardianConsent, setGuardianConsent] = useState(false);
-  const [note, setNote] = useState('');
-  const [feedback, setFeedback] = useState('');
+  const {
+    sponsorApps,
+    submitSponsorApp,
+    guarantorRequestedIds,
+    requestGuarantorInfo,
+    checkedDocs,
+    toggleDocCheck,
+    coachRequestedIds,
+    requestCoachConsultation,
+  } = useEcosystem();
 
-  const filtered = SPONSOR_OPPORTUNITIES.filter((sp) => {
-    if (typeFilter !== 'All' && sp.type !== typeFilter) return false;
-    if (q.trim()) {
-      const s = q.toLowerCase();
-      return (
-        sp.title.toLowerCase().includes(s) ||
-        sp.sponsorName.toLowerCase().includes(s) ||
-        sp.summary.toLowerCase().includes(s)
-      );
-    }
-    return true;
-  });
+  const [tab, setTab] = useState<'Sponsors' | 'Guarantors' | 'Mentors'>('Sponsors');
+  const [selectedSponsor, setSelectedSponsor] = useState<EcosystemSponsor | null>(null);
+  const [note, setNote] = useState('');
+  const [guardianOk, setGuardianOk] = useState(false);
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeOpp) return;
-    if (isUnder18 && (!guardianConsent || !guardianEmail.trim())) return;
-
-    setAppliedIds((prev) => (prev.includes(activeOpp.id) ? prev : [...prev, activeOpp.id]));
-    addNotification({
-      title: 'Demo Sponsorship Interest Sent',
-      message: `Saved local request for "${activeOpp.title}"${isUnder18 ? ' with guardian contact safeguard.' : '.'}`,
-      type: 'safeguard',
+    if (!selectedSponsor) return;
+    submitSponsorApp({
+      sponsorId: selectedSponsor.id,
+      sponsorName: selectedSponsor.name,
+      title: selectedSponsor.title,
+      note,
     });
-    setFeedback(`Demo interest logged for "${activeOpp.title}" (local frontend state only).`);
-    setActiveOpp(null);
+    setSelectedSponsor(null);
     setNote('');
-    setGuardianConsent(false);
+    setGuardianOk(false);
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Fictional Demo Profiles · Privacy & Guardian Safeguards"
-        title="Sponsor & Support Discovery"
-        description="Explore demonstration pathways for equipment grants, training assistance, travel stipends, and youth scholarships. Real official government portals are linked separately in Scholarships."
-      />
-
-      {feedback && (
-        <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 text-sm text-emerald-200 flex justify-between">
-          <span>{feedback}</span>
-          <button onClick={() => setFeedback('')} className="text-xs underline">Dismiss</button>
+    <div className="space-y-6 max-w-4xl mx-auto">
+      {/* Screen 4: Crimson & Tricolor Sponsors Hero */}
+      <section className="relative rounded-3xl overflow-hidden shadow-burgundy burgundy-hero p-6 sm:p-9 min-h-[200px] flex items-center">
+        <div className="absolute inset-0 tricolor-sweep opacity-50 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#680D17] via-[#8F1018]/90 to-transparent" />
+        <div className="relative z-10 max-w-lg space-y-3">
+          <h1 className="font-display font-extrabold text-3xl sm:text-4xl leading-tight text-white">
+            Partner with <span className="text-[#F5C451]">ATHLETIX</span>
+          </h1>
+          <p className="text-sm text-white/90">
+            Support Athletes. Build a Better Future.
+          </p>
+          <button
+            onClick={() => setTab('Sponsors')}
+            className="btn-gold !py-2 !px-5 !text-xs"
+          >
+            Explore Sponsors <ArrowRight className="w-4 h-4" />
+          </button>
         </div>
-      )}
+      </section>
 
-      <div className="rounded-2xl bg-sky-500/10 border border-sky-400/25 p-4 flex items-start gap-3 text-xs text-sky-200">
-        <ShieldCheck className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
-        <p>
-          <strong>Guardian Safeguard & Honesty Notice:</strong> All sponsors below are fictional demonstration organizations (not real corporate offers). Athletes under 18 must provide guardian confirmation before submitting interest.
-        </p>
-      </div>
-
-      <div className="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search equipment, travel, scholarship demos..." className="input-dark pl-10" />
-        </div>
-        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="input-dark sm:w-64">
-          {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-        </select>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {filtered.map((sp) => {
-          const isSaved = savedSponsorIds.includes(sp.id);
-          const isApplied = appliedIds.includes(sp.id);
+      {/* Segmented Tabs: Sponsors | Guarantors | Mentors */}
+      <div className="grid grid-cols-3 gap-2">
+        {(['Sponsors', 'Guarantors', 'Mentors'] as const).map((t) => {
+          const active = tab === t;
           return (
-            <div key={sp.id} className="glass-panel glass-panel-hover rounded-2xl p-6 flex flex-col justify-between">
-              <div>
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full accent-bg-soft border">
-                      {sp.type}
-                    </span>
-                    <DemoBadge label="DEMO" />
-                  </div>
-                  <button
-                    onClick={() => toggleSavedSponsor(sp.id, sp.title)}
-                    className="p-2 rounded-lg bg-slate-800/70 hover:bg-slate-700 text-slate-300 transition"
-                    aria-label="Bookmark opportunity"
-                  >
-                    {isSaved ? <BookmarkCheck className="w-4 h-4 accent-text" /> : <Bookmark className="w-4 h-4" />}
-                  </button>
-                </div>
-
-                <h3 className="text-lg font-bold text-white flex items-start gap-2">
-                  <Handshake className="w-5 h-5 accent-text shrink-0 mt-0.5" />
-                  {sp.title}
-                </h3>
-                <p className="text-xs font-semibold text-sky-300 mt-1">{sp.sponsorName} · {sp.locationScope}</p>
-                <p className="text-xs text-slate-300 mt-3 leading-relaxed">{sp.summary}</p>
-                <div className="mt-4 space-y-1.5 text-xs text-slate-400">
-                  <p><strong className="text-slate-200">Support:</strong> {sp.supportDetails}</p>
-                  <p><strong className="text-slate-200">Eligibility:</strong> {sp.eligibility}</p>
-                  <p className="text-amber-300"><strong>Timeline:</strong> {sp.deadlineLabel}</p>
-                </div>
-              </div>
-
-              <div className="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-emerald-300 inline-flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5" /> U-18 Guardian Gate
-                </span>
-                {isApplied ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Interest Logged
-                  </span>
-                ) : (
-                  <button onClick={() => setActiveOpp(sp)} className="btn-primary !py-2 !px-4 !text-xs">
-                    Request Info (Demo)
-                  </button>
-                )}
-              </div>
-            </div>
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`py-2.5 rounded-full text-xs sm:text-sm font-bold transition ${
+                active
+                  ? 'bg-gradient-to-r from-[#9A1818] to-[#680D17] text-white shadow-burgundy'
+                  : 'bg-[#F1E5D5] text-[#680D17] hover:bg-[#EAD8C1]'
+              }`}
+            >
+              {t}
+            </button>
           );
         })}
       </div>
 
-      <Modal open={Boolean(activeOpp)} onClose={() => setActiveOpp(null)} title={activeOpp?.title || 'Opportunity Request'}>
-        <form onSubmit={handleApply} className="space-y-4 text-sm">
-          <p className="text-xs text-slate-400">
-            Simulated frontend interest form for <strong>{activeOpp?.sponsorName}</strong>. No personal data leaves your browser.
+      {/* SPONSORS TAB */}
+      {tab === 'Sponsors' && (
+        <div className="space-y-4">
+          <p className="text-xs text-[#6E5B50] px-1">
+            All partner cards below are <strong>fictional demonstration organizations</strong> — no verified real-world corporate partnership is claimed.
           </p>
-          <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
-            <input type="checkbox" checked={isUnder18} onChange={(e) => setIsUnder18(e.target.checked)} />
-            Athlete is under 18 years old (enables mandatory guardian safeguards)
-          </label>
-          {isUnder18 && (
-            <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/25 p-3 space-y-2.5">
-              <input
-                type="email"
-                required
-                value={guardianEmail}
-                onChange={(e) => setGuardianEmail(e.target.value)}
-                placeholder="Parent / Guardian Email (required for U-18)"
-                className="input-dark !text-xs"
-              />
-              <label className="flex items-start gap-2 text-[11px] text-emerald-200 cursor-pointer">
-                <input type="checkbox" required checked={guardianConsent} onChange={(e) => setGuardianConsent(e.target.checked)} />
-                I confirm a parent, guardian, or school teacher has approved this demo sponsorship inquiry.
-              </label>
+          <div className="space-y-3">
+            {ECOSYSTEM_SPONSORS.map((sp) => {
+              const applied = sponsorApps.find((a) => a.sponsorId === sp.id);
+              return (
+                <div key={sp.id} className="ax-card ax-card-hover rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div
+                      className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-display font-extrabold text-xl shrink-0 shadow-sm"
+                      style={{ backgroundColor: sp.accent }}
+                    >
+                      {sp.monogram}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                        <h3 className="font-display font-bold text-base text-[#25201D] truncate">{sp.name}</h3>
+                        <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#FEF3D6] text-[#9A5B08]">
+                          Demo
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#6E5B50] truncate">{sp.title}</p>
+                      <p className="text-[11px] text-[#8F1018] font-medium mt-0.5">
+                        {sp.supportedSports.slice(0, 3).join(' · ')}
+                      </p>
+                    </div>
+                  </div>
+                  {applied ? (
+                    <span className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-[#EAF5EE] text-[#166534] text-xs font-bold shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Applied
+                    </span>
+                  ) : (
+                    <button onClick={() => setSelectedSponsor(sp)} className="btn-gold !py-2 !px-4 !text-xs shrink-0">
+                      Apply <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* GUARANTORS TAB */}
+      {tab === 'Guarantors' && (
+        <div className="space-y-5">
+          <div className="ax-card rounded-3xl p-5 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="rounded-2xl bg-[#FCE8E6] p-4">
+              <Handshake className="w-5 h-5 text-[#8F1018] mb-1.5" />
+              <p className="font-bold text-[#680D17]">Sponsor</p>
+              <p className="text-[#6E5B50] mt-1">Provides equipment, travel, or funding support directly.</p>
             </div>
-          )}
-          <textarea
-            rows={3}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Briefly describe your sport & goals (never share sensitive ID numbers or home address here)"
-            className="input-dark"
-          />
-          <button type="submit" className="btn-primary w-full">Submit Demo Interest</button>
-        </form>
-      </Modal>
+            <div className="rounded-2xl bg-[#FEF3D6] p-4">
+              <ShieldCheck className="w-5 h-5 text-[#B47A12] mb-1.5" />
+              <p className="font-bold text-[#680D17]">Guarantor</p>
+              <p className="text-[#6E5B50] mt-1">Offers institutional endorsement or paperwork guidance — never assumed.</p>
+            </div>
+            <div className="rounded-2xl bg-[#EAF5EE] p-4">
+              <UserCheck className="w-5 h-5 text-[#166534] mb-1.5" />
+              <p className="font-bold text-[#166534]">Mentor</p>
+              <p className="text-[#6E5B50] mt-1">Guides training rhythm, education balance, and career decisions.</p>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {GUARANTOR_ORGS.map((g) => {
+              const req = guarantorRequestedIds.includes(g.id);
+              return (
+                <div key={g.id} className="ax-card rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-[#680D17] text-[#F5C451] font-display font-extrabold flex items-center justify-center shrink-0">
+                      {g.monogram}
+                    </div>
+                    <div>
+                      <h3 className="font-display font-bold text-base text-[#25201D]">{g.name}</h3>
+                      <p className="text-xs text-[#8F1018] font-medium">{g.type} · {g.location}</p>
+                      <p className="text-xs text-[#6E5B50] mt-1">{g.focus}</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => requestGuarantorInfo(g.id, g.name)}
+                    disabled={req}
+                    className={req ? 'btn-secondary !py-2 !text-xs shrink-0' : 'btn-gold !py-2 !text-xs shrink-0'}
+                  >
+                    {req ? 'Info Requested' : 'Request Checklist'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="ax-card rounded-3xl p-5 space-y-2.5">
+            <h3 className="font-display font-bold text-base text-[#25201D]">Document Readiness Checklist</h3>
+            {GUARANTOR_CHECKLIST_ITEMS.map((item) => {
+              const checked = checkedDocs.includes(item.id);
+              return (
+                <label key={item.id} className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#FFF5E8] cursor-pointer text-xs">
+                  <input type="checkbox" checked={checked} onChange={() => toggleDocCheck(item.id)} className="mt-0.5 accent-[#8F1018] w-4 h-4" />
+                  <div>
+                    <p className={`font-semibold ${checked ? 'line-through text-[#8F7A6C]' : 'text-[#25201D]'}`}>{item.label}</p>
+                    <p className="text-[11px] text-[#6E5B50]">{item.hint}</p>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* MENTORS TAB */}
+      {tab === 'Mentors' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {COACH_MENTOR_DIRECTORY.map((m) => {
+            const req = coachRequestedIds.includes(m.id);
+            return (
+              <div key={m.id} className="ax-card ax-card-hover rounded-3xl p-5 flex flex-col justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className="w-12 h-12 rounded-2xl text-white font-display font-bold text-lg flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: m.accent }}
+                    >
+                      {m.initials}
+                    </div>
+                    <div>
+                      <h3 className="font-display font-bold text-base text-[#25201D]">{m.name} [Demo]</h3>
+                      <p className="text-xs text-[#8F1018] font-medium">{m.role} · {m.experienceYears} yrs · {m.location}</p>
+                    </div>
+                  </div>
+                  <p className="text-xs font-semibold text-[#25201D] mt-3">{m.specialization}</p>
+                  <p className="text-xs text-[#6E5B50] mt-1">{m.bio}</p>
+                </div>
+                <button
+                  onClick={() => requestCoachConsultation(m.id, m.name)}
+                  disabled={req}
+                  className={req ? 'btn-secondary !py-2 !text-xs w-full' : 'btn-crimson !py-2 !text-xs w-full'}
+                >
+                  {req ? 'Consultation Requested' : 'Request Consultation'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Bottom Need Support Callout matching mockup */}
+      <button
+        onClick={() => setTab(tab === 'Guarantors' ? 'Mentors' : 'Guarantors')}
+        className="w-full text-left ax-card ax-card-hover rounded-3xl p-5 flex items-center justify-between gap-4 bg-gradient-to-r from-[#FFFDF8] to-[#FCE8E6]"
+      >
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#8F1018] text-[#F5C451] flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-6 h-6" />
+          </div>
+          <div>
+            <h3 className="font-display font-bold text-base text-[#680D17]">Need Support?</h3>
+            <p className="text-xs text-[#6E5B50]">Connect with guarantors and mentors today.</p>
+          </div>
+        </div>
+        <span className="w-9 h-9 rounded-full bg-[#FEF3D6] text-[#8F1018] flex items-center justify-center shrink-0">
+          <ArrowRight className="w-4 h-4" />
+        </span>
+      </button>
+
+      {/* Expression of Interest Modal */}
+      {selectedSponsor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#25201D]/55 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+          <form onSubmit={handleApply} className="w-full max-w-md bg-[#FFFDF8] rounded-3xl border border-[#EAD8C1] p-6 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#8F1018]">Expression of Interest [Demo]</p>
+                <h3 className="font-display font-bold text-xl text-[#25201D]">{selectedSponsor.name}</h3>
+              </div>
+              <button type="button" onClick={() => setSelectedSponsor(null)} className="p-2 rounded-full bg-[#F1E5D5] text-[#680D17]">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#6E5B50]">{selectedSponsor.eligibility}</p>
+            <textarea
+              required
+              rows={3}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Briefly share your sport, training consistency & goals (no private ID numbers)..."
+              className="input-warm"
+            />
+            <label className="flex items-start gap-2 text-xs text-[#6E5B50] cursor-pointer">
+              <input type="checkbox" required checked={guardianOk} onChange={(e) => setGuardianOk(e.target.checked)} className="mt-0.5 accent-[#8F1018]" />
+              If under 18, a parent or guardian has reviewed and approved this demo inquiry.
+            </label>
+            <button type="submit" className="btn-gold w-full">Submit Demo Application</button>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

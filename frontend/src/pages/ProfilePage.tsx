@@ -1,427 +1,185 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Award,
-  Camera,
-  Check,
-  ExternalLink,
-  Loader2,
-  MapPin,
-  Plus,
-  Share2,
-  Upload,
-  UserCircle,
-} from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
-import { apiFetch, mediaUrl, ROLE_LABELS, uploadFile } from '../lib/api';
-import type { DistrictEntry, Sport } from '../types';
-import { DemoBadge, LoadingState, Modal, PageHeader, VerifiedBadge } from '../components/UI';
+import { Award, MapPin, Settings, Trophy, X } from 'lucide-react';
+import { useEcosystem } from '../context/EcosystemContext';
 
 export const ProfilePage: React.FC = () => {
-  const { user, refreshUser } = useAuth();
-  const [portfolio, setPortfolio] = useState<any>(null);
-  const [districts, setDistricts] = useState<DistrictEntry[]>([]);
-  const [sports, setSports] = useState<Sport[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [msg, setMsg] = useState('');
-  const [showAchModal, setShowAchModal] = useState(false);
+  const { athleteProfile, updateAthleteProfile } = useEcosystem();
+  const [tab, setTab] = useState<'Posts' | 'Achievements' | 'Records'>('Posts');
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(athleteProfile);
 
-  // Editable form state
-  const [form, setForm] = useState<any>({});
-  const [achForm, setAchForm] = useState({
-    title: '',
-    sport_slug: 'athletics',
-    event_name: '',
-    level: 'district',
-    date_achieved: '',
-    medal: 'Gold',
-    issuer: '',
-    certificate_url: '',
-  });
-
-  const DEMO_PORTFOLIO = {
-    user: { id: 0, full_name: 'Arjun K. [DEMO Preview]', role: 'athlete', avatar_url: null, phone: '' },
-    profile: {
-      age: 19,
-      gender: 'Male',
-      state: 'Tamil Nadu',
-      district: 'Madurai',
-      taluk: 'Melur',
-      village: 'Keelavalavu',
-      is_rural: true,
-      economic_category: 'economically_disadvantaged',
-      primary_sport: 'athletics',
-      training_level: 'intermediate',
-      school_or_club: 'Community Track Circle [DEMO]',
-      bio: 'Fictional demo athlete profile showcasing ATHLETIX portfolio, privacy & guardian-safe sharing controls.',
-      share_slug: 'arjun-k-demo',
-    },
-    achievements: [
-      { id: 1, title: '100m Sprint Finalist [DEMO]', level: 'district', medal: 'Gold', date_achieved: '2026-08-14', verification_status: 'verified', is_demo: 1 },
-    ],
-    results: [],
-    training_sessions: [],
-    registrations: [],
-  };
-
-  const applyPortfolioToForm = (p: any) => {
-    setPortfolio(p);
-    setForm({
-      full_name: p.user.full_name,
-      phone: p.user.phone || '',
-      age: p.profile?.age || '',
-      gender: p.profile?.gender || 'Female',
-      district: p.profile?.district || 'Madurai',
-      taluk: p.profile?.taluk || '',
-      village: p.profile?.village || '',
-      is_rural: Boolean(p.profile?.is_rural),
-      economic_category: p.profile?.economic_category || 'general',
-      primary_sport: p.profile?.primary_sport || 'athletics',
-      training_level: p.profile?.training_level || 'beginner',
-      school_or_club: p.profile?.school_or_club || '',
-      bio: p.profile?.bio || '',
-      height_cm: p.profile?.height_cm || '',
-      weight_kg: p.profile?.weight_kg || '',
-      specialization: p.profile?.specialization || '',
-    });
-  };
-
-  const load = async () => {
-    if (!user) {
-      applyPortfolioToForm(DEMO_PORTFOLIO);
-      setDistricts([{ district: 'Madurai', lat: 9.9252, lng: 78.1198, region: 'South', taluks: ['Melur', 'Madurai North', 'Madurai South'] }]);
-      setSports([{ id: 1, slug: 'athletics', name: 'Athletics', category: 'Track & Field', olympic_status: 'Olympic', scoring_type: 'time', scoring_unit: 's', higher_is_better: false, disciplines: [], equipment_needed: [], description: '', beginner_tip: '', icon_name: 'Zap', accent_color: '#a3e635' }]);
-      return;
-    }
-    try {
-      const [p, d, s] = await Promise.all([
-        apiFetch('/profile/me'),
-        apiFetch<{ districts: DistrictEntry[] }>('/locations/tamil-nadu'),
-        apiFetch<{ sports: Sport[] }>('/sports'),
-      ]);
-      applyPortfolioToForm(p);
-      setDistricts(d.districts);
-      setSports(s.sports);
-    } catch {
-      applyPortfolioToForm(DEMO_PORTFOLIO);
-    }
-  };
-
-  useEffect(() => {
-    load();
-  }, [user?.id]);
-
-  const handleSave = async (e: React.FormEvent) => {
+  const saveEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    setMsg('');
-    if (!user) {
-      setPortfolio((prev: any) => ({
-        ...prev,
-        user: { ...prev.user, full_name: form.full_name },
-        profile: { ...prev.profile, ...form },
-      }));
-      setMsg('Demo profile updated locally (sign in to persist changes to database).');
-      setSaving(false);
-      return;
-    }
-    try {
-      const updated = await apiFetch('/profile/me', {
-        method: 'PUT',
-        body: JSON.stringify({
-          ...form,
-          age: form.age ? Number(form.age) : null,
-          height_cm: form.height_cm ? Number(form.height_cm) : null,
-          weight_kg: form.weight_kg ? Number(form.weight_kg) : null,
-          preferred_sports: [form.primary_sport],
-        }),
-      });
-      setPortfolio(updated);
-      await refreshUser();
-      setMsg('Profile saved successfully.');
-    } catch (err: any) {
-      setMsg(err.message || 'Could not save profile.');
-    } finally {
-      setSaving(false);
-    }
+    updateAthleteProfile(draft);
+    setEditing(false);
   };
-
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      await uploadFile('avatars', file);
-      await load();
-      await refreshUser();
-      setMsg('Profile photo updated.');
-    } catch (err: any) {
-      setMsg(err.message || 'Upload failed.');
-    }
-  };
-
-  const handleCertUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const res = await uploadFile('certificates', file);
-      setAchForm((prev) => ({ ...prev, certificate_url: res.url }));
-    } catch (err: any) {
-      setMsg(err.message || 'Certificate upload failed.');
-    }
-  };
-
-  const handleAddAchievement = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await apiFetch('/profile/achievements', {
-      method: 'POST',
-      body: JSON.stringify(achForm),
-    });
-    setShowAchModal(false);
-    setAchForm({
-      title: '', sport_slug: form.primary_sport || 'athletics', event_name: '',
-      level: 'district', date_achieved: '', medal: 'Gold', issuer: '', certificate_url: '',
-    });
-    setMsg('Achievement submitted for organizer/admin verification.');
-    load();
-  };
-
-  const copyShareUrl = () => {
-    const slug = portfolio?.profile?.share_slug;
-    if (!slug) return;
-    navigator.clipboard?.writeText(`${window.location.origin}/p/${slug}`);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  if (!portfolio) return <LoadingState label="Loading sports portfolio..." />;
-
-  const selectedDistrict = districts.find((d) => d.district === form.district);
-  const slug = portfolio.profile?.share_slug;
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="Athlete Portfolio"
-        title="Profile & Verified Achievements"
-        description="Maintain your sports bio, upload profile photos & certificates, and share your public portfolio link with coaches or scholarship committees."
-        action={
-          slug && (
-            <div className="flex gap-2">
-              <button onClick={copyShareUrl} className="btn-secondary">
-                {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Share2 className="w-4 h-4" />}
-                {copied ? 'Link Copied!' : 'Copy Share Link'}
-              </button>
-              <Link to={`/p/${slug}`} className="btn-emerald">
-                <ExternalLink className="w-4 h-4" />
-                Public Portfolio
-              </Link>
-            </div>
-          )
-        }
-      />
-
-      {msg && (
-        <div className="mb-6 rounded-xl bg-sky-500/15 border border-sky-400/35 px-4 py-3 text-sm text-sky-200">
-          {msg}
+    <div className="space-y-5 max-w-4xl mx-auto">
+      {/* Screen 8: Stadium Cover + Overlapping Avatar + Gold Edit Pill */}
+      <section className="ax-card rounded-3xl overflow-hidden">
+        <div className="relative h-40 sm:h-48 burgundy-hero">
+          <img
+            src="/images/hero-athlete.jpg"
+            alt="Stadium dusk cover"
+            className="w-full h-full object-cover opacity-50 mix-blend-luminosity"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+          />
+          <Link
+            to="/settings"
+            aria-label="Profile settings"
+            className="absolute top-4 right-4 p-2.5 rounded-full bg-white/20 hover:bg-white/30 text-white border border-white/25"
+          >
+            <Settings className="w-4 h-4" />
+          </Link>
         </div>
-      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Avatar & Summary */}
-        <div className="lg:col-span-4 space-y-6">
-          <div className="glass-panel rounded-2xl p-6 text-center">
-            <div className="relative w-28 h-28 mx-auto mb-4">
-              {portfolio.user.avatar_url ? (
-                <img
-                  src={mediaUrl(portfolio.user.avatar_url)}
-                  alt={portfolio.user.full_name}
-                  className="w-28 h-28 rounded-2xl object-cover border-2 border-sky-400/40"
-                />
-              ) : (
-                <div className="w-28 h-28 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center">
-                  <UserCircle className="w-16 h-16 text-slate-500" />
-                </div>
-              )}
-              <label className="absolute -bottom-2 -right-2 w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-500 flex items-center justify-center cursor-pointer shadow-lg transition">
-                <Camera className="w-4 h-4 text-white" />
-                <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
-              </label>
+        <div className="px-6 pb-6">
+          <div className="flex items-end justify-between gap-4 -mt-12 relative z-10 mb-4">
+            <div className="w-24 h-24 rounded-full bg-gradient-to-br from-[#8F1018] to-[#680D17] border-4 border-[#FFFDF8] shadow-card flex items-center justify-center text-[#F5C451] font-display font-extrabold text-3xl">
+              {athleteProfile.name.split(' ').map((p) => p[0]).slice(0, 2).join('')}
             </div>
-            <h2 className="text-xl font-bold text-white">{portfolio.user.full_name}</h2>
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400 mt-1">
-              {ROLE_LABELS[portfolio.user.role]}
-            </p>
-            <p className="text-xs text-slate-400 mt-2 inline-flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5" />
-              {portfolio.profile?.taluk ? `${portfolio.profile.taluk}, ` : ''}
-              {portfolio.profile?.district || 'Tamil Nadu'}
-            </p>
+            <button
+              onClick={() => {
+                setDraft(athleteProfile);
+                setEditing(true);
+              }}
+              className="btn-gold !py-2 !px-5 !text-xs sm:!text-sm"
+            >
+              Edit Profile
+            </button>
           </div>
 
-          <div className="glass-panel rounded-2xl p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Award className="w-5 h-5 text-amber-300" />
-                Achievements ({portfolio.achievements.length})
-              </h3>
-              <button onClick={() => setShowAchModal(true)} className="btn-secondary !py-1 !px-2.5 !text-xs">
-                <Plus className="w-3.5 h-3.5" /> Add
-              </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#25201D]">
+              {athleteProfile.name}
+            </h1>
+            <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#FEF3D6] text-[#9A5B08]">
+              {athleteProfile.isPublic ? 'Demo Public' : 'Private'}
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-[#8F1018] font-semibold mt-1 inline-flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5" /> {athleteProfile.primarySport} · {athleteProfile.location}
+          </p>
+          <p className="text-xs sm:text-sm text-[#6E5B50] mt-2 max-w-2xl leading-relaxed">
+            {athleteProfile.bio}
+          </p>
+
+          {/* 3-Column Stats Bar */}
+          <div className="grid grid-cols-3 gap-3 mt-5 pt-5 border-t border-[#F1E5D5] text-center">
+            <div>
+              <p className="font-display font-extrabold text-xl text-[#25201D]">1.2K</p>
+              <p className="text-[11px] text-[#6E5B50] font-medium">Followers (Demo)</p>
             </div>
-            {portfolio.achievements.length === 0 ? (
-              <p className="text-xs text-slate-400">No achievements added yet. Upload certificates to request verification.</p>
-            ) : (
+            <div className="border-x border-[#F1E5D5]">
+              <p className="font-display font-extrabold text-xl text-[#25201D]">423</p>
+              <p className="text-[11px] text-[#6E5B50] font-medium">Following (Demo)</p>
+            </div>
+            <div>
+              <p className="font-display font-extrabold text-xl text-[#25201D]">12</p>
+              <p className="text-[11px] text-[#6E5B50] font-medium">Achievements (Demo)</p>
+            </div>
+          </div>
+
+          {/* 3 Underline Tabs: Posts | Achievements | Records */}
+          <div className="grid grid-cols-3 mt-6 border-b border-[#EAD8C1]">
+            {(['Posts', 'Achievements', 'Records'] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={`py-3 text-xs sm:text-sm font-bold border-b-2 transition ${
+                  tab === t
+                    ? 'border-[#8F1018] text-[#8F1018]'
+                    : 'border-transparent text-[#6E5B50] hover:text-[#25201D]'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <div className="pt-5">
+            {tab === 'Posts' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  { label: 'Morning Sprint Drills [Demo]', meta: 'Dec 23 · 45m session' },
+                  { label: 'District Trial Warm-Up [Demo]', meta: 'Dec 18 · Madurai Track' },
+                  { label: 'Recovery Mobility Check [Demo]', meta: 'Dec 14 · 30m flow' },
+                ].map((post) => (
+                  <div key={post.label} className="rounded-2xl overflow-hidden border border-[#EAD8C1] bg-[#FFF5E8]">
+                    <div className="h-28 burgundy-hero relative flex items-center justify-center">
+                      <img src="/images/hero-athlete.jpg" alt={post.label} className="w-full h-full object-cover opacity-65" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                    </div>
+                    <div className="p-3">
+                      <p className="text-xs font-bold text-[#25201D]">{post.label}</p>
+                      <p className="text-[11px] text-[#6E5B50]">{post.meta}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === 'Achievements' && (
               <div className="space-y-3">
-                {portfolio.achievements.map((a: any) => (
-                  <div key={a.id} className="rounded-xl bg-[var(--bg-elevated)] border border-slate-800 p-3.5">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <p className="text-sm font-semibold text-white">{a.title}</p>
-                      <VerifiedBadge status={a.verification_status} />
+                {athleteProfile.certifications.map((c) => (
+                  <div key={c} className="flex items-center gap-3 p-4 rounded-2xl bg-[#FFF5E8] border border-[#EAD8C1]">
+                    <span className="w-10 h-10 rounded-xl bg-[#FEF3D6] text-[#B47A12] flex items-center justify-center">
+                      <Award className="w-5 h-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-[#25201D]">{c}</p>
+                      <p className="text-[11px] text-[#6E5B50]">Self-recorded sample entry (not externally verified)</p>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">
-                      {a.level?.toUpperCase()} · {a.medal || 'Participant'} · {a.date_achieved || 'Date not set'}
-                    </p>
-                    <div className="mt-2 flex items-center gap-2 flex-wrap">
-                      {Boolean(a.is_demo) && <DemoBadge />}
-                      {a.certificate_url && (
-                        <a
-                          href={mediaUrl(a.certificate_url)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs text-sky-400 hover:underline inline-flex items-center gap-1"
-                        >
-                          View Certificate <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === 'Records' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  { event: '100m Sprint', mark: '11.20 s', tag: 'Demo PB' },
+                  { event: '200m Sprint', mark: '22.84 s', tag: 'Demo PB' },
+                  { event: 'Long Jump', mark: '6.42 m', tag: 'Demo PB' },
+                ].map((rec) => (
+                  <div key={rec.event} className="p-4 rounded-2xl bg-[#FFF5E8] border border-[#EAD8C1]">
+                    <div className="flex items-center justify-between mb-1">
+                      <Trophy className="w-4 h-4 text-[#D9A62E]" />
+                      <span className="text-[10px] font-bold uppercase text-[#9A5B08]">{rec.tag}</span>
                     </div>
+                    <p className="font-mono font-bold text-2xl text-[#8F1018]">{rec.mark}</p>
+                    <p className="text-xs font-semibold text-[#6E5B50]">{rec.event}</p>
                   </div>
                 ))}
               </div>
             )}
           </div>
         </div>
+      </section>
 
-        {/* Right: Edit Form */}
-        <form onSubmit={handleSave} className="lg:col-span-8 glass-panel rounded-2xl p-6 space-y-5">
-          <h3 className="text-lg font-bold text-white">Edit Sports Details</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Full Name</label>
-              <input value={form.full_name || ''} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className="input-dark" />
+      {/* Edit Profile Modal */}
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#25201D]/55 backdrop-blur-[2px]" role="dialog" aria-modal="true">
+          <form onSubmit={saveEdit} className="w-full max-w-md bg-[#FFFDF8] rounded-3xl border border-[#EAD8C1] p-6 space-y-3.5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display font-bold text-xl text-[#680D17]">Edit Profile</h3>
+              <button type="button" onClick={() => setEditing(false)} className="p-2 rounded-full bg-[#F1E5D5]">
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Phone (Private)</label>
-              <input value={form.phone || ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="input-dark" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Age</label>
-              <input type="number" value={form.age || ''} onChange={(e) => setForm({ ...form, age: e.target.value })} className="input-dark" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Gender</label>
-              <select value={form.gender || 'Female'} onChange={(e) => setForm({ ...form, gender: e.target.value })} className="input-dark">
-                <option value="Female">Female</option>
-                <option value="Male">Male</option>
-                <option value="Non-binary">Non-binary</option>
-                <option value="Prefer not to say">Prefer not to say</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">District (Tamil Nadu)</label>
-              <select value={form.district || 'Madurai'} onChange={(e) => setForm({ ...form, district: e.target.value, taluk: '' })} className="input-dark">
-                {districts.map((d) => <option key={d.district} value={d.district}>{d.district}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Taluk</label>
-              <select value={form.taluk || ''} onChange={(e) => setForm({ ...form, taluk: e.target.value })} className="input-dark">
-                <option value="">Select Taluk</option>
-                {(selectedDistrict?.taluks || []).map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Village / Town</label>
-              <input value={form.village || ''} onChange={(e) => setForm({ ...form, village: e.target.value })} className="input-dark" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">School / College / Club</label>
-              <input value={form.school_or_club || ''} onChange={(e) => setForm({ ...form, school_or_club: e.target.value })} className="input-dark" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Primary Sport</label>
-              <select value={form.primary_sport || 'athletics'} onChange={(e) => setForm({ ...form, primary_sport: e.target.value })} className="input-dark">
-                {sports.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Training Level</label>
-              <select value={form.training_level || 'beginner'} onChange={(e) => setForm({ ...form, training_level: e.target.value })} className="input-dark">
-                <option value="beginner">Beginner</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="advanced">Advanced</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Height (cm)</label>
-              <input type="number" step="0.1" value={form.height_cm || ''} onChange={(e) => setForm({ ...form, height_cm: e.target.value })} className="input-dark" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">Weight (kg)</label>
-              <input type="number" step="0.1" value={form.weight_kg || ''} onChange={(e) => setForm({ ...form, weight_kg: e.target.value })} className="input-dark" />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">Athlete / Coach Bio</label>
-            <textarea rows={3} value={form.bio || ''} onChange={(e) => setForm({ ...form, bio: e.target.value })} className="input-dark" />
-          </div>
-
-          <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
-            <input type="checkbox" checked={Boolean(form.is_rural)} onChange={(e) => setForm({ ...form, is_rural: e.target.checked })} />
-            Rural village / small-town community athlete (SDG 10 inclusion indicator)
-          </label>
-
-          <button type="submit" disabled={saving} className="btn-primary">
-            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-            Save Profile Changes
-          </button>
-        </form>
-      </div>
-
-      {/* Add Achievement Modal */}
-      <Modal open={showAchModal} onClose={() => setShowAchModal(false)} title="Submit Achievement & Certificate">
-        <form onSubmit={handleAddAchievement} className="space-y-4">
-          <input required placeholder="Achievement Title (e.g. 200m Finalist)" value={achForm.title} onChange={(e) => setAchForm({ ...achForm, title: e.target.value })} className="input-dark" />
-          <div className="grid grid-cols-2 gap-3">
-            <select value={achForm.sport_slug} onChange={(e) => setAchForm({ ...achForm, sport_slug: e.target.value })} className="input-dark">
-              {sports.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
-            </select>
-            <select value={achForm.level} onChange={(e) => setAchForm({ ...achForm, level: e.target.value })} className="input-dark">
-              <option value="village">Village</option>
-              <option value="school">School</option>
-              <option value="taluk">Taluk</option>
-              <option value="district">District</option>
-              <option value="state">State</option>
-              <option value="national">National</option>
-            </select>
-          </div>
-          <input placeholder="Event / Competition Name" value={achForm.event_name} onChange={(e) => setAchForm({ ...achForm, event_name: e.target.value })} className="input-dark" />
-          <div className="grid grid-cols-2 gap-3">
-            <input type="date" value={achForm.date_achieved} onChange={(e) => setAchForm({ ...achForm, date_achieved: e.target.value })} className="input-dark" />
-            <input placeholder="Medal / Placing" value={achForm.medal} onChange={(e) => setAchForm({ ...achForm, medal: e.target.value })} className="input-dark" />
-          </div>
-          <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-600 py-4 text-xs text-slate-300 cursor-pointer hover:border-sky-400">
-            <Upload className="w-4 h-4 text-sky-400" />
-            {achForm.certificate_url ? 'Certificate uploaded ✓' : 'Upload Certificate (PDF / PNG / JPG)'}
-            <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" className="hidden" onChange={handleCertUpload} />
-          </label>
-          <p className="text-[11px] text-amber-300">
-            Note: Submitted achievements remain marked "Pending Verification" until checked by an organizer or administrator.
-          </p>
-          <button type="submit" className="btn-emerald w-full">Submit Achievement</button>
-        </form>
-      </Modal>
+            <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Full Name" className="input-warm" />
+            <input value={draft.primarySport} onChange={(e) => setDraft({ ...draft, primarySport: e.target.value })} placeholder="Primary Sport" className="input-warm" />
+            <input value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} placeholder="Location" className="input-warm" />
+            <textarea rows={3} value={draft.bio} onChange={(e) => setDraft({ ...draft, bio: e.target.value })} placeholder="Bio" className="input-warm" />
+            <label className="flex items-center gap-2 text-xs text-[#6E5B50]">
+              <input type="checkbox" checked={draft.isPublic} onChange={(e) => setDraft({ ...draft, isPublic: e.target.checked })} className="accent-[#8F1018]" />
+              Make demo profile visible publicly
+            </label>
+            <button type="submit" className="btn-gold w-full">Save Profile</button>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

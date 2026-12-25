@@ -4,38 +4,29 @@ export default {
   theme: {
     extend: {
       colors: {
-        navy: {
-          950: '#050914',
-          900: '#070D19',
-          850: '#0B1324',
-          800: '#101A30',
-          700: '#182542',
-          600: '#223359',
+        burgundy: '#8F1018',
+        athleticred: '#C8202B',
+        deepcrimson: '#680D17',
+        gold: {
+          DEFAULT: '#D9A62E',
+          bright: '#F5C451',
+          soft: '#FEF3D6',
         },
-        electric: {
-          400: '#60A5FA',
-          500: '#2563EB',
-          600: '#1D4ED8',
-          cyan: '#38BDF8',
-        },
-        pulse: {
-          400: '#4ADE80',
-          500: '#10B981',
-          600: '#059669',
-        },
+        ivory: '#FFF5E8',
+        beige: '#F1E5D5',
+        ink: '#25201D',
+        muted: '#6E5B50',
       },
       fontFamily: {
-        display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+        display: ['"Outfit"', '"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'monospace'],
       },
-      backgroundImage: {
-        'grid-dark':
-          'linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px)',
-      },
       boxShadow: {
-        glow: '0 0 32px -6px rgba(37, 99, 235, 0.35)',
-        'glow-green': '0 0 32px -6px rgba(16, 185, 129, 0.32)',
+        card: '0 2px 6px rgba(104, 13, 23, 0.05), 0 12px 26px -14px rgba(104, 13, 23, 0.14)',
+        'card-hover': '0 4px 12px rgba(104, 13, 23, 0.08), 0 20px 36px -14px rgba(104, 13, 23, 0.22)',
+        gold: '0 8px 22px -6px rgba(217, 166, 46, 0.55)',
+        burgundy: '0 8px 22px -6px rgba(104, 13, 23, 0.45)',
       },
     },
   },
