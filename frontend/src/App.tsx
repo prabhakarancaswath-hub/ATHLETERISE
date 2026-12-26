@@ -1,5 +1,13 @@
-import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+
+const ScrollToTop: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname]);
+  return null;
+};
 import { AuthProvider } from './context/AuthContext';
 import { AppUIProvider } from './context/AppUIContext';
 import { SmartBandProvider } from './context/SmartBandContext';
@@ -34,6 +42,7 @@ export default function App() {
         <SmartBandProvider>
           <EcosystemProvider>
             <BrowserRouter>
+              <ScrollToTop />
               <Layout>
                 <Routes>
                   {/* 8 Core Reference Screens */}

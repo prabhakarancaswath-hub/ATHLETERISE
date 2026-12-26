@@ -88,7 +88,7 @@ export const AICoachPage: React.FC = () => {
         id: 1,
         role: 'assistant',
         content:
-          'Welcome to **RiseCoach AI**! Pick a suggested prompt or ask about your 200m progression, weekly training summary, recovery education, or SmartBand demo status.\n\n_AI DEMONSTRATION MODE – NOT CONNECTED TO A LIVE AI MODEL._',
+          'Welcome to RiseCoach AI! Pick a suggested prompt or ask about your 200m progression, weekly training summary, recovery education, or SmartBand demo status.\n\nAI DEMONSTRATION MODE – NOT CONNECTED TO A LIVE AI MODEL.',
       },
     ];
   });
@@ -150,7 +150,7 @@ export const AICoachPage: React.FC = () => {
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    apiFetch<{ sports: Sport[] }>('/sports').then((r) => setSports(r.sports));
+    apiFetch<{ sports: Sport[] }>('/sports').then((r) => setSports(r.sports)).catch(() => {});
     apiFetch('/ai/status').then(setAiStatus).catch(() => {});
   }, []);
 
@@ -591,7 +591,7 @@ export const AICoachPage: React.FC = () => {
                         m.role === 'user' ? 'accent-bg-soft border font-medium' : 'bg-[var(--bg-elevated)] border border-slate-800 text-slate-200'
                       }`}
                     >
-                      {m.content}
+                      {m.content.replace(/\*\*/g, '').replace(/\*(.*?)\*/g, '$1').replace(/(^|\s)_(.*?)_/g, '$1$2')}
                     </div>
                   </div>
                 ))}

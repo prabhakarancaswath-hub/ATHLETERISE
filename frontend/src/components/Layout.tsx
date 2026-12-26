@@ -126,9 +126,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               A
             </div>
             {!sidebarCollapsed && (
-              <div className="leading-none truncate">
+              <div className="leading-none min-w-0">
                 <span className="font-display font-extrabold text-lg tracking-wider text-white">ATHLETIX</span>
-                <span className="block text-[9px] font-semibold uppercase tracking-[0.16em] text-[#F5C451] mt-0.5">
+                <span className="block text-[8px] font-semibold uppercase tracking-[0.09em] text-[#F5C451] mt-0.5 whitespace-nowrap">
                   Talent · Opportunity · Growth
                 </span>
               </div>
